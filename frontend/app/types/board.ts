@@ -4,3 +4,14 @@ export interface Board {
   name: string
   createdAt: string
 }
+
+// What the overview shows of each member of a board.
+export interface Member {
+  name: string
+  avatarUrl?: string
+}
+
+// In the overview, every board comes with its members.
+export interface BoardWithMembers extends Board {
+  members: Member[]
+}

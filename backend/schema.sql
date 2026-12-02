@@ -2,6 +2,8 @@
 -- Running it RESETS the database: every board and object is deleted.
 -- Run it in the Supabase SQL Editor, or ask Claude to run it through the Supabase MCP.
 
+drop table if exists board_members;
+drop table if exists profiles;
 drop table if exists objects;
 drop table if exists boards;
 
@@ -32,4 +34,21 @@ create table objects (
 alter table boards enable row level security;
 alter table objects enable row level security;
 
-insert into boards (id, name) values (gen_random_uuid()::text, 'Mein erstes Board');
+-- Name and avatar of everyone who has logged in; the backend writes it after each login.
+create table profiles (
+  id         uuid primary key references auth.users(id) on delete cascade,
+  email      text not null unique,
+  name       text not null,
+  avatar_url text
+);
+
+-- Who may see a board in their overview.
+create table board_members (
+  board_id text not null references boards(id) on delete cascade,
+  user_id  uuid not null references profiles(id) on delete cascade,
+  primary key (board_id, user_id)
+);
+
+alter table profiles enable row level security;
+alter table board_members enable row level security;
+

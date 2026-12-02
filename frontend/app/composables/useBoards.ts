@@ -1,13 +1,14 @@
-import type { Board } from '~/types/board'
+import type { Board, BoardWithMembers } from '~/types/board'
 
 // The list of boards for the overview. Every change goes through one of the functions below,
 // just like useBoard does for the objects on one board.
+// The backend needs the login cookies (credentials) to know whose boards to list.
 export function useBoards() {
-  const api = $fetch.create({ baseURL: useRuntimeConfig().public.apiBase })
-  const boards = useState<Board[]>('boards', () => [])
+  const api = $fetch.create({ baseURL: useRuntimeConfig().public.apiBase, credentials: 'include' })
+  const boards = useState<BoardWithMembers[]>('boards', () => [])
 
   async function load() {
-    boards.value = await api<Board[]>('/boards')
+    boards.value = await api<BoardWithMembers[]>('/boards')
   }
 
   // Returns undefined if the board does not exist.
@@ -23,7 +24,7 @@ export function useBoards() {
 
   // Waits for the backend, because the new board is opened right away and has to exist there.
   async function addBoard(name: string) {
-    const board = await api<Board>('/boards', { method: 'POST', body: { id: crypto.randomUUID(), name } })
+    const board = await api<BoardWithMembers>('/boards', { method: 'POST', body: { id: crypto.randomUUID(), name } })
     boards.value = [board, ...boards.value]
     return board.id
   }
@@ -33,10 +34,24 @@ export function useBoards() {
     api(`/boards/${id}`, { method: 'PATCH', body: { name } })
   }
 
+  // Returns false if nobody with this email has logged in yet.
+  // Reloads afterwards, so someone who already was a member does not show up twice.
+  async function addMember(id: string, email: string) {
+    try {
+      await api(`/boards/${id}/members`, { method: 'POST', body: { email } })
+      await load()
+      return true
+    }
+    catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 404) return false
+      throw error
+    }
+  }
+
   function removeBoard(id: string) {
     boards.value = boards.value.filter(board => board.id !== id)
     api(`/boards/${id}`, { method: 'DELETE' })
   }
 
-  return { boards: readonly(boards), load, getBoard, addBoard, renameBoard, removeBoard }
+  return { boards: readonly(boards), load, getBoard, addBoard, renameBoard, addMember, removeBoard }
 }
